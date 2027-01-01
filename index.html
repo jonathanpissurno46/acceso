@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;connect-src 'self';form-action 'none';base-uri 'none'">
+<title>Página privada</title>
+<style>
+:root{--fondo:#0b0c0e;--caja:#15171b;--raya:#282b31;--texto:#eceef1;--suave:#9aa0a9;--marca:#f0b13a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.6 system-ui,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:56px 20px 72px}
+header{display:flex;align-items:center;gap:18px}header img{width:64px;height:64px;border-radius:14px}
+h1{font-size:34px;line-height:1.2;margin:0}h2{font-size:21px;margin:48px 0 12px}
+p{margin:0 0 12px}.suave{color:var(--suave)}
+#puerta{max-width:420px;margin:18vh auto 0;padding:0 20px;text-align:center}#puerta svg{width:44px;color:var(--suave)}#puerta h1{font-size:24px;margin:12px 0}
+input{width:100%;padding:12px 14px;border:1px solid var(--raya);border-radius:10px;background:var(--caja);color:inherit;font:inherit;margin:14px 0 10px}
+button{font:inherit;color:inherit;cursor:pointer}
+#entrar{width:100%;padding:12px;border:0;border-radius:10px;background:var(--marca);color:#1a1304;font-weight:600}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+.bajar{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:32px 0 10px}
+.bajar button{position:relative;overflow:hidden;text-align:left;padding:18px;border:1px solid var(--raya);border-radius:12px;background:var(--caja)}
+.bajar button:hover{border-color:var(--marca)}.bajar button.tuyo{background:var(--marca);border-color:var(--marca);color:#1a1304}
+.bajar button:disabled{cursor:default;opacity:.75}
+.bajar b{display:block;font-size:18px}.bajar span{font-size:14px;opacity:.85}
+.bajar i{position:absolute;left:0;bottom:0;height:4px;width:0;background:currentColor}
+details{border:1px solid var(--raya);border-radius:12px;background:var(--caja);padding:14px 18px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:600}ol{padding-left:22px;margin:12px 0 4px}li{margin-bottom:8px}
+footer{margin-top:52px;padding-top:20px;border-top:1px solid var(--raya);font-size:14px;color:var(--suave)}
+</style>
+</head>
+<body>
+<section id="puerta">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+<h1>Página privada</h1>
+<p class="suave" id="aviso" role="status">Abre el enlace completo que te pasaron, o escribe la clave.</p>
+<form id="f"><input id="clave" type="password" autocomplete="off" aria-label="Clave" placeholder="Clave"><button id="entrar">Entrar</button></form>
+</section>
+<main id="dentro" hidden></main>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),aviso=t=>$('aviso').textContent=t;
+let llave;
+const pide=async n=>{const r=await fetch(n,{cache:'no-cache'});if(!r.ok)throw new Error('red');return r};
+const abre=async d=>crypto.subtle.decrypt({name:'AES-GCM',iv:d.subarray(0,12)},llave,d.subarray(12));
+async function entra(clave){
+  $('entrar').disabled=true;aviso('Abriendo…');
+  try{
+    const todo=new Uint8Array(await(await pide('indice.bin')).arrayBuffer());
+    const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(clave.trim()),'PBKDF2',false,['deriveKey']);
+    llave=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:todo.subarray(0,16),iterations:600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    let claro;try{claro=await abre(todo.subarray(16))}catch{aviso('Esa clave no vale. Puede que el enlace esté cortado o que haya cambiado: pide el nuevo.');return}
+    muestra(JSON.parse(new TextDecoder().decode(claro)));
+  }catch{aviso('No se ha podido abrir. Mira tu conexión y vuelve a intentarlo.')}
+  finally{$('entrar').disabled=false}
+}
+function muestra(m){
+  document.title=m.titulo;$('dentro').innerHTML=m.html;$('puerta').hidden=true;$('dentro').hidden=false;
+  const s=navigator.userAgent,mio=/Windows/.test(s)?'win':/Mac/.test(s)&&!/iPhone|iPad/.test(s)?'arm':'';
+  for(const b of document.querySelectorAll('[data-baja]')){const a=m.archivos[b.dataset.baja];if(b.dataset.baja===mio)b.classList.add('tuyo');b.querySelector('span').textContent+=' · '+Math.round(a.bytes/1e6)+' MB';b.onclick=()=>baja(b,a)}
+}
+async function baja(b,a){
+  const t=b.querySelector('span'),antes=t.textContent,raya=b.querySelector('i');b.disabled=true;
+  try{
+    const r=await pide(a.archivo),total=a.bytes+28,d=new Uint8Array(total),l=r.body.getReader();let n=0;
+    for(;;){const{done,value}=await l.read();if(done)break;d.set(value,n);n+=value.length;t.textContent='Descargando… '+Math.floor(n/total*100)+' %';raya.style.width=n/total*100+'%'}
+    if(n!==total)throw new Error('corto');
+    t.textContent='Preparando…';
+    const u=URL.createObjectURL(new Blob([await abre(d)],{type:'application/octet-stream'})),e=document.createElement('a');
+    e.href=u;e.download=a.nombre;document.body.append(e);e.click();e.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+    t.textContent='Listo: mira en Descargas';
+  }catch{t.textContent='No se ha podido descargar. Pulsa para repetir.'}
+  finally{b.disabled=false;raya.style.width=0;setTimeout(()=>t.textContent=antes,9000)}
+}
+$('f').onsubmit=e=>{e.preventDefault();if($('clave').value)entra($('clave').value)};
+const delEnlace=()=>{const c=decodeURIComponent(location.hash.slice(1));if(c)entra(c)};
+addEventListener('hashchange',delEnlace);delEnlace();
+</script>
+</body>
+</html>
